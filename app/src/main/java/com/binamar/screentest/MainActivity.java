@@ -15,6 +15,10 @@ public class MainActivity extends Activity {
     web.getSettings().setJavaScriptEnabled(true);
     web.setWebViewClient(new WebViewClient());
     setContentView(web);
+    android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+    lp.screenBrightness = 1f;
+    getWindow().setAttributes(lp);
+    getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     web.loadUrl("file:///android_asset/index.html");
   }
 
