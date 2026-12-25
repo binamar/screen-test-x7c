@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فحص الشاشة</title>
+<style>
+:root{--bg:#f3f6f8;--fg:#14222b;--card:#fff;--ac:#0b6e75;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1a20;--fg:#e8f0f3;--card:#1a2a33;--ac:#3cc0c8}}
+body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:17px/1.6 system-ui,sans-serif}
+button{font:inherit;display:block;width:100%;margin:8px 0;padding:14px;border:0;border-radius:10px;background:var(--card);color:var(--fg);text-align:start;border-inline-start:5px solid var(--ac)}
+#st{position:fixed;inset:0;display:none;z-index:9;touch-action:none;user-select:none;background:#000;color:#fff}
+canvas{width:100%;height:100%;display:block}
+#bar{position:absolute;top:40%;left:12px;right:12px;text-align:center;pointer-events:none;text-shadow:0 0 4px #000}
+#res{white-space:pre-wrap}
+</style>
+</head>
+<body>
+<h2>فحص الشاشة واللمس</h2>
+<p>انزع الشاحن، ونظّف الشاشة وجفّفها. للخروج من أي فحص استعمل زر أو إيماءة الرجوع.</p>
+<div id="menu"></div>
+<h3>التقرير</h3><div id="res">لا توجد نتائج بعد.</div>
+<div id="st"><canvas id="c"></canvas><div id="bar"></div></div>
+<script>
+var st=document.getElementById('st'),c=document.getElementById('c'),x=c.getContext('2d'),bar=document.getElementById('bar'),log={},stop=null;
+function open_(){st.style.display='block';c.width=innerWidth;c.height=innerHeight;history.pushState(null,'','#test')}
+function close_(){if(stop)stop();stop=null;c.onpointerdown=c.onpointermove=c.onpointerup=c.onpointercancel=c.onclick=null;bar.textContent='';st.style.display='none'}
+addEventListener('popstate',close_);
+function done(k,v){log[k]=v;document.getElementById('res').textContent=Object.keys(log).map(function(n){return n+': '+log[n]}).join('\n')}
+function end(){history.back()}
+function fill(col){x.fillStyle=col;x.fillRect(0,0,c.width,c.height)}
+function colors(){open_();var L=['#f00','#0f0','#00f','#fff','#000','#808080','#202020','g'],i=0;
+function draw(){var v=L[i];if(v=='g'){var g=x.createLinearGradient(0,0,0,c.height);g.addColorStop(0,'#000');g.addColorStop(1,'#fff');v=g}fill(v)}
+draw();bar.textContent='المس للّون التالي. ابحث عن نقاط أو خطوط أو بقع';var h=setTimeout(function(){bar.textContent=''},2500);stop=function(){clearTimeout(h)};
+c.onclick=function(){bar.textContent='';if(++i<L.length)draw();else{done('الألوان','شوهدت كلها (سجّل أي نقاط أو خطوط لاحظتها)');end()}}}
+function grid(){open_();var w=8,h=16,cw=c.width/w,ch=c.height/h,hit={},n=0;fill('#333');x.strokeStyle='#888';
+for(var a=0;a<w;a++)for(var b=0;b<h;b++)x.strokeRect(a*cw,b*ch,cw,ch);
+function p(e){var a=Math.floor(e.clientX/cw),b=Math.floor(e.clientY/ch),k=a+','+b;if(a>=0&&a<w&&b>=0&&b<h&&!hit[k]){hit[k]=1;n++;x.fillStyle='#0a7';x.fillRect(a*cw+1,b*ch+1,cw-2,ch-2);bar.textContent=n+' / '+w*h;if(n==w*h){done('تغطية اللمس','سليمة 100%');end()}}}
+bar.textContent='مرّر إصبعك على كل المربعات';c.onpointerdown=c.onpointermove=p;stop=function(){if(n<w*h)done('تغطية اللمس',(w*h-n)+' مربع لم يستجب أو لم تلمسه')}}
+function ghost(){open_();fill('#000');var n=0,s=60,t;c.onpointerdown=function(e){n++;x.fillStyle='#f55';x.beginPath();x.arc(e.clientX,e.clientY,12,0,7);x.fill()};
+function tick(){bar.textContent='لا تلمس الشاشة: '+s+' ث — لمسات: '+n;if(s--<=0){done('اللمس الوهمي',n?n+' لمسة من دون إصبع':'لم يظهر خلال دقيقة');clearInterval(t);end()}}
+tick();t=setInterval(tick,1000);stop=function(){clearInterval(t)}}
+function multi(){open_();var P={},max=0;function d(){fill('#000');var k=Object.keys(P);max=Math.max(max,k.length);k.forEach(function(i){x.strokeStyle='#0ff';x.lineWidth=4;x.beginPath();x.arc(P[i][0],P[i][1],45,0,7);x.stroke()});bar.textContent='ضع عدة أصابع معاً. الآن '+k.length+' — الأقصى '+max}
+c.onpointerdown=c.onpointermove=function(e){P[e.pointerId]=[e.clientX,e.clientY];d()};c.onpointerup=c.onpointercancel=function(e){delete P[e.pointerId];d()};d();stop=function(){done('تعدد اللمس','الأقصى '+max+' أصابع')}}
+function hz(){open_();var f=0,t0,id,px=0;function r(t){t0=t0||t;f++;fill('#000');x.fillStyle='#fff';px=(px+6)%c.width;x.fillRect(px,c.height*.65,30,90);var s=(t-t0)/1000;bar.textContent='راقب التقطّع أو الوميض';if(s>=8){done('معدل رسم التطبيق',Math.round((f-1)/s)+' إطاراً بالثانية');end();return}id=requestAnimationFrame(r)}id=requestAnimationFrame(r);stop=function(){cancelAnimationFrame(id)}}
+function buzz(){var ok=navigator.vibrate&&navigator.vibrate([400,200,400]);try{var a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.start();o.stop(a.currentTime+1)}catch(e){}done('الاهتزاز والصوت',ok?'أُرسل الأمر، تأكد أنك شعرت وسمعت':'الاهتزاز غير متاح')}
+[['الألوان والبكسلات الميتة',colors],['تغطية اللمس (المناطق الميتة)',grid],['اللمس الوهمي (دقيقة)',ghost],['تعدد الأصابع',multi],['السلاسة والتحديث',hz],['الاهتزاز والصوت',buzz]].forEach(function(t){var b=document.createElement('button');b.textContent=t[0];b.onclick=t[1];document.getElementById('menu').appendChild(b)});
+</script>
+</body>
+</html>
